@@ -1,0 +1,225 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+    <meta name="theme-color" content="#101820">
+    <meta name="description" content="KRITHIK TPS - Realistic Third Person Tactical Combat Game">
+
+    <title>KRITHIK TPS | Tactical Arena</title>
+
+    <!-- Main stylesheet -->
+    <link rel="stylesheet" href="styles.css">
+
+    <!-- Three.js import map -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js"
+        }
+    }
+    </script>
+</head>
+
+<body>
+
+    <!-- 3D GAME RENDERING -->
+    <div id="game"></div>
+
+
+    <!-- ================= LOBBY ================= -->
+
+    <section id="lobby" class="screen">
+
+        <div class="brand">
+            <span>KRITHIK</span> TACTICAL ARENA
+        </div>
+
+        <div class="lobby-content">
+
+            <h1>OPERATIONS LOUNGE</h1>
+
+            <p class="lobby-subtitle">
+                BLUE SQUAD • READY ROOM
+            </p>
+
+            <div id="lobbyStatus">
+                39 SQUAD MEMBERS REPORTING FOR DUTY
+            </div>
+
+            <button id="standBtn" class="action secondary">
+                STAND UP
+            </button>
+
+            <button id="joinBtn" class="action primary">
+                JOIN THE WAR
+            </button>
+
+        </div>
+
+        <div class="lobby-help">
+            WASD: MOVE |
+            MOUSE: LOOK |
+            SPACE: JUMP |
+            SHIFT: SPRINT |
+            E: INTERACT
+        </div>
+
+    </section>
+
+
+    <!-- ================= SHOP PANEL ================= -->
+
+    <section id="shopPanel" class="panel hidden">
+
+        <button id="closeShop" class="close">
+            ×
+        </button>
+
+        <h2 id="shopTitle">
+            ARMORY
+        </h2>
+
+        <p id="shopDescription">
+            Select an item to inspect its specifications.
+        </p>
+
+        <div id="shopStats"></div>
+
+        <button id="buyBtn" class="action primary">
+            BUY / EQUIP
+        </button>
+
+        <div id="shopHint">
+            Explore the shelves to discover more equipment.
+        </div>
+
+    </section>
+
+
+    <!-- ================= WAR HUD ================= -->
+
+    <section id="warHud" class="hidden">
+
+        <div class="hud-top">
+
+            <!-- RADAR -->
+
+            <div class="radar-wrap">
+
+                <canvas id="radar"
+                        width="180"
+                        height="180">
+                </canvas>
+
+                <span>TACTICAL RADAR</span>
+
+            </div>
+
+
+            <!-- FULL MAP -->
+
+            <canvas id="map"
+                    width="180"
+                    height="180">
+            </canvas>
+
+
+            <!-- MATCH INFORMATION -->
+
+            <div class="match-info">
+
+                <b id="timer">
+                    05:00
+                </b>
+
+                <span id="score">
+                    BLUE 0 — 0 RED
+                </span>
+
+            </div>
+
+        </div>
+
+
+        <!-- PLAYER INFORMATION -->
+
+        <div class="hud-bottom">
+
+            <div class="status">
+
+                <b id="hp">
+                    HP 100
+                </b>
+
+                <span id="cash">
+                    $0
+                </span>
+
+                <span id="weaponName">
+                    Starter Rifle
+                </span>
+
+            </div>
+
+            <div id="crosshair">
+                +
+            </div>
+
+
+            <!-- MOBILE CONTROLS -->
+
+            <div class="mobile-controls">
+
+                <div id="stick">
+
+                    <div id="stickKnob"></div>
+
+                </div>
+
+                <button id="mobileFire">
+                    FIRE
+                </button>
+
+                <button id="mobileJump">
+                    JUMP
+                </button>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- ================= ROUND RESULTS ================= -->
+
+    <section id="result" class="screen hidden">
+
+        <h1 id="resultTitle">
+            ROUND COMPLETE
+        </h1>
+
+        <p id="resultText"></p>
+
+        <button id="returnLobby" class="action primary">
+            RETURN TO LOBBY
+        </button>
+
+    </section>
+
+
+    <!-- ================= NOTIFICATIONS ================= -->
+
+    <div id="toast"></div>
+
+
+    <!-- ================= GAME ENGINE ================= -->
+
+    <script type="module" src="./src/main.js"></script>
+
+</body>
+</html>
