@@ -21,518 +21,528 @@ import { GameManager } from "./game.js";
 import { LobbySystem } from "./lobby.js";
 
 class KRITHIKTPSGame {
-  constructor() {
-    this.scene = null;
-    this.camera = null;
-    this.renderer = null;
+    constructor() {
+        this.scene = null;
+        this.camera = null;
+        this.renderer = null;
+        this.clock = new THREE.Clock();
 
-    this.player = null;
-    this.lobbyBots = [];
+        this.player = null;
+        this.initialized = false;
+        this.running = false;
+        this.disposed = false;
 
-    this.systems = {};
-    this.clock = new THREE.Clock();
+        this.systems = {};
+        this.animationFrame = null;
 
-    this.running = false;
-    this.initialized = false;
-    this.animationFrame = null;
+        this.container = document.getElementById("game");
 
-    this.lastFrameTime = 0;
-    this.frameInterval = 1 / 120;
-
-    this.container = document.getElementById("game");
-
-    this.handleResize = this.handleResize.bind(this);
-    this.animate = this.animate.bind(this);
-    this.handleVisibility = this.handleVisibility.bind(this);
-  }
-
-  async initialize() {
-    if (this.initialized) return;
-
-    if (!this.container) {
-      throw new Error('The HTML element "#game" was not found.');
+        this.handleResize = this.handleResize.bind(this);
+        this.animate = this.animate.bind(this);
+        this.handleVisibility = this.handleVisibility.bind(this);
     }
 
-    this.showLoading("Preparing KRITHIK TPS WAR...");
+    async initialize() {
+        if (this.initialized) return;
 
-    try {
-      this.createWorld();
-      this.createCamera();
-      this.createRenderer();
+        try {
+            this.showLoading("Preparing KRITHIK TPS WAR...");
 
-      this.createCoreSystems();
+            this.createRenderer();
+            this.createScene();
+            this.createCamera();
 
-      await this.loadAssets();
+            this.createCoreSystems();
 
-      await this.createLobby();
+            await this.loadCharacterAssets();
 
-      this.createPlayerSystems();
-      this.connectGameSystems();
-      this.createControls();
+            this.createLobby();
+            this.createPlayerSystems();
+            this.createCombatSystems();
+            this.createGameManager();
 
-      this.addEventListeners();
+            this.connectSystems();
+            this.bindEvents();
 
-      this.initialized = true;
-      this.running = true;
+            this.initialized = true;
+            this.running = true;
 
-      this.hideLoading();
-      this.clock.start();
+            this.hideLoading();
+            this.animate();
 
-      this.animate();
+            console.log("KRITHIK TPS WAR initialized.");
 
-      console.log("KRITHIK TPS WAR initialized successfully.");
-    } catch (error) {
-      console.error("Game initialization failed:", error);
-      this.showError(
-        "The game could not start. Check that all required files and 3D assets are available."
-      );
-      throw error;
-    }
-  }
-
-  createWorld() {
-    this.scene = world.createScene();
-  }
-
-  createCamera() {
-    this.camera = new THREE.PerspectiveCamera(
-      GAME_CONFIG.camera.fieldOfView,
-      window.innerWidth / window.innerHeight,
-      GAME_CONFIG.camera.near,
-      GAME_CONFIG.camera.far
-    );
-
-    this.camera.position.set(0, 3, 7);
-  }
-
-  createRenderer() {
-    this.renderer = world.createRenderer(this.container);
-
-    if (!this.renderer) {
-      throw new Error("The Three.js renderer could not be created.");
-    }
-
-    this.renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, 2)
-    );
-
-    this.renderer.setSize(
-      window.innerWidth,
-      window.innerHeight
-    );
-
-    this.renderer.domElement.style.display = "block";
-    this.renderer.domElement.style.width = "100%";
-    this.renderer.domElement.style.height = "100%";
-
-    if (!this.renderer.domElement.parentElement) {
-      this.container.appendChild(this.renderer.domElement);
-    }
-  }
-
-  createCoreSystems() {
-    this.systems.hud = new HUDSystem();
-
-    this.systems.maps = new MapSystem({
-      scene: this.scene,
-      worldSystem: world
-    });
-
-    this.systems.audio = new AudioSystem({
-      camera: this.camera
-    });
-
-    this.systems.effects = new EffectsSystem({
-      scene: this.scene,
-      camera: this.camera
-    });
-  }
-
-  async loadAssets() {
-    this.showLoading("Loading character models...");
-
-    if (typeof characters.loadCharacterModel === "function") {
-      await characters.loadCharacterModel();
-    }
-
-    this.showLoading("Loading audio...");
-
-    if (this.systems.audio?.loadAllSounds) {
-      try {
-        await this.systems.audio.loadAllSounds();
-      } catch (error) {
-        console.warn("Some audio files could not be loaded:", error);
-      }
-    }
-  }
-
-  async createLobby() {
-    this.showLoading("Creating the lobby...");
-
-    this.systems.lobby = new LobbySystem({
-      scene: this.scene,
-      characters,
-      hud: this.systems.hud,
-      world,
-      shop: null,
-      gameManager: null
-    });
-
-    const lobbyData = await this.systems.lobby.initialize();
-
-    this.player = lobbyData.player;
-    this.lobbyBots = lobbyData.bots || [];
-
-    if (!this.player) {
-      throw new Error("The player character was not created.");
-    }
-
-    this.camera.position.set(0, 3, 7);
-  }
-
-  createPlayerSystems() {
-    const collisionTest = (position, actor) => {
-      return this.systems.maps.collisionTest(
-        position,
-        actor
-      );
-    };
-
-    this.systems.playerController = new PlayerController({
-      player: this.player,
-      camera: this.camera,
-      domElement: this.renderer.domElement,
-      characterManager: characters,
-      collisionTest
-    });
-
-    this.systems.cameraController = new ThirdPersonCamera({
-      camera: this.camera,
-      player: this.player,
-      domElement: this.renderer.domElement,
-      collisionTest: (origin, desiredPosition) =>
-        this.systems.maps.cameraCollisionTest(
-          origin,
-          desiredPosition
-        )
-    });
-
-    if (this.systems.audio?.setCamera) {
-      this.systems.audio.setCamera(this.camera);
-    }
-  }
-
-  connectGameSystems() {
-    this.systems.weapons = new WeaponSystem({
-      player: this.player,
-      camera: this.camera,
-      scene: this.scene,
-
-      onWeaponChanged: (weapon) => {
-        this.systems.hud.setWeaponName?.(
-          weapon?.name || "No weapon"
-        );
-      },
-
-      onAmmoChanged: (ammo, reserve) => {
-        this.systems.hud.setAmmo?.(ammo, reserve);
-      },
-
-      onShot: (weapon, position) => {
-        this.systems.effects.createMuzzleFlash?.(
-          position,
-          this.player
-        );
-
-        this.systems.audio.playGunshot?.(weapon?.category);
-      },
-
-      onPurchase: () => {
-        this.systems.hud.updateCash?.(
-          this.systems.weapons.cash
-        );
-      }
-    });
-
-    this.systems.bots = new CombatBotAI({
-      characters,
-      scene: this.scene,
-      weaponSystem: this.systems.weapons,
-      player: this.player,
-
-      collisionTest: (...args) =>
-        this.systems.maps.collisionTest(...args),
-
-      coverPoints: this.systems.maps.coverPoints
-    });
-
-    this.systems.radar = new RadarSystem({
-      player: this.player,
-      bots: [],
-      mapSystem: this.systems.maps,
-      radarCanvas: document.getElementById("radar"),
-      mapCanvas: document.getElementById("map")
-    });
-
-    this.systems.shop = new ShopSystem({
-      weaponSystem: this.systems.weapons,
-      hud: this.systems.hud,
-
-      onPurchase: () => {
-        this.systems.hud.updateCash?.(
-          this.systems.weapons.cash
-        );
-      },
-
-      onEquip: (weapon) => {
-        this.systems.hud.setWeaponName?.(
-          weapon?.name || "No weapon"
-        );
-      }
-    });
-
-    this.systems.game = new GameManager({
-      hud: this.systems.hud,
-      world,
-      maps: this.systems.maps,
-      characters,
-      weapons: this.systems.weapons,
-      bots: this.systems.bots,
-      shop: this.systems.shop,
-      radar: this.systems.radar,
-      audio: this.systems.audio,
-      effects: this.systems.effects,
-      playerController: this.systems.playerController,
-      cameraController: this.systems.cameraController
-    });
-
-    this.systems.lobby.gameManager = this.systems.game;
-    this.systems.lobby.shop = this.systems.shop;
-  }
-
-  createControls() {
-    this.systems.controls = new ControlsSystem({
-      onFire: () => {
-        if (!this.systems.game.isBattle()) return;
-
-        this.systems.weapons.fire(
-          this.scene.children
-        );
-      },
-
-      onReload: () => {
-        this.systems.weapons.reload();
-      },
-
-      onJump: () => {
-        this.systems.playerController.jump();
-      },
-
-      onAim: (aiming) => {
-        this.systems.cameraController.setAiming(aiming);
-      },
-
-      onSprint: (sprinting) => {
-        this.systems.playerController.setSprinting?.(
-          sprinting
-        );
-      },
-
-      onInteract: () => {
-        if (this.systems.game.isLobby()) {
-          this.systems.lobby.openShop();
+        } catch (error) {
+            console.error("Game initialization failed:", error);
+            this.showError(error);
         }
-      }
-    });
-  }
-
-  addEventListeners() {
-    window.addEventListener("resize", this.handleResize);
-
-    document.addEventListener(
-      "visibilitychange",
-      this.handleVisibility
-    );
-  }
-
-  handleResize() {
-    if (!this.camera || !this.renderer) return;
-
-    this.camera.aspect =
-      window.innerWidth / window.innerHeight;
-
-    this.camera.updateProjectionMatrix();
-
-    this.renderer.setSize(
-      window.innerWidth,
-      window.innerHeight
-    );
-
-    this.renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, 2)
-    );
-  }
-
-  handleVisibility() {
-    if (document.hidden) {
-      this.clock.stop();
-    } else if (this.running) {
-      this.clock.start();
-    }
-  }
-
-  animate() {
-    if (!this.running) return;
-
-    this.animationFrame = requestAnimationFrame(
-      this.animate
-    );
-
-    const deltaTime = Math.min(
-      this.clock.getDelta(),
-      0.05
-    );
-
-    if (!Number.isFinite(deltaTime) || deltaTime <= 0) {
-      return;
     }
 
-    this.update(deltaTime);
+    createRenderer() {
+        if (!this.container) {
+            throw new Error(
+                'The #game container is missing from index.html.'
+            );
+        }
 
-    this.renderer.render(
-      this.scene,
-      this.camera
-    );
-  }
+        this.renderer = new THREE.WebGLRenderer({
+            antialias: true,
+            alpha: false,
+            powerPreference: "high-performance"
+        });
 
-  update(deltaTime) {
-    if (!this.initialized) return;
+        this.renderer.setPixelRatio(
+            Math.min(window.devicePixelRatio || 1, 2)
+        );
 
-    const battleActive =
-      this.systems.game?.isBattle?.() || false;
+        this.renderer.setSize(
+            window.innerWidth,
+            window.innerHeight
+        );
 
-    if (battleActive) {
-      this.systems.playerController?.update(deltaTime);
-      this.systems.bots?.update?.(deltaTime);
-      this.systems.weapons?.update?.(deltaTime);
-      this.systems.effects?.update?.(deltaTime);
-      this.systems.radar?.update?.();
-      this.systems.audio?.updateMovement?.(
-        this.player,
-        deltaTime
-      );
-    } else {
-      this.systems.lobby?.update?.(deltaTime);
-      this.systems.playerController?.update(deltaTime);
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.15;
+
+        this.container.replaceChildren(this.renderer.domElement);
     }
 
-    this.systems.cameraController?.update(deltaTime);
-    this.systems.characters?.update?.(deltaTime);
-    characters.update?.(deltaTime);
+    createScene() {
+        this.scene =
+            typeof world.createScene === "function"
+                ? world.createScene()
+                : new THREE.Scene();
 
-    this.systems.game?.update?.(deltaTime);
-  }
+        if (!this.scene || !this.scene.isScene) {
+            this.scene = new THREE.Scene();
+        }
 
-  showLoading(message) {
-    let overlay = document.getElementById(
-      "gameLoadingOverlay"
-    );
-
-    if (!overlay) {
-      overlay = document.createElement("div");
-      overlay.id = "gameLoadingOverlay";
-
-      Object.assign(overlay.style, {
-        position: "fixed",
-        inset: "0",
-        zIndex: "10000",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        flexDirection: "column",
-        background: "#080d16",
-        color: "#ffffff",
-        fontFamily: "Arial, sans-serif",
-        textAlign: "center",
-        padding: "24px"
-      });
-
-      const title = document.createElement("h1");
-      title.textContent = "KRITHIK TPS WAR";
-      title.style.letterSpacing = "4px";
-
-      const status = document.createElement("p");
-      status.id = "gameLoadingStatus";
-
-      overlay.append(title, status);
-      document.body.appendChild(overlay);
+        this.scene.background = new THREE.Color(0x91a5b5);
     }
 
-    const status = document.getElementById(
-      "gameLoadingStatus"
-    );
+    createCamera() {
+        this.camera = new THREE.PerspectiveCamera(
+            65,
+            window.innerWidth / window.innerHeight,
+            0.1,
+            1500
+        );
 
-    if (status) status.textContent = message;
-  }
-
-  hideLoading() {
-    const overlay = document.getElementById(
-      "gameLoadingOverlay"
-    );
-
-    if (overlay) overlay.remove();
-  }
-
-  showError(message) {
-    this.showLoading("GAME ERROR");
-
-    const status = document.getElementById(
-      "gameLoadingStatus"
-    );
-
-    if (status) {
-      status.textContent = message;
-      status.style.color = "#ff7777";
-    }
-  }
-
-  dispose() {
-    this.running = false;
-
-    if (this.animationFrame !== null) {
-      cancelAnimationFrame(this.animationFrame);
+        this.camera.position.set(0, 3, 7);
     }
 
-    window.removeEventListener(
-      "resize",
-      this.handleResize
-    );
+    createCoreSystems() {
+        this.systems.hud = new HUDSystem();
 
-    document.removeEventListener(
-      "visibilitychange",
-      this.handleVisibility
-    );
+        this.systems.maps = new MapSystem({
+            scene: this.scene,
+            world: world
+        });
 
-    Object.values(this.systems).forEach((system) => {
-      try {
-        system?.dispose?.();
-      } catch (error) {
-        console.warn("System cleanup failed:", error);
-      }
-    });
+        this.systems.audio = new AudioSystem({
+            camera: this.camera,
+            listener: null
+        });
 
-    this.renderer?.dispose();
+        this.systems.effects = new EffectsSystem({
+            scene: this.scene,
+            camera: this.camera
+        });
 
-    this.initialized = false;
-  }
+        this.systems.radar = new RadarSystem({
+            player: null,
+            bots: [],
+            mapSystem: this.systems.maps
+        });
+    }
+
+    async loadCharacterAssets() {
+        if (
+            characters &&
+            typeof characters.loadCharacterModel === "function"
+        ) {
+            await characters.loadCharacterModel();
+        }
+
+        if (
+            assets &&
+            typeof assets.loadModel === "function"
+        ) {
+            console.log("Character asset system available.");
+        }
+    }
+
+    createLobby() {
+        this.systems.lobby = new LobbySystem({
+            scene: this.scene,
+            characters: characters,
+            gameManager: null,
+            hud: this.systems.hud,
+            shop: null,
+            world: world
+        });
+
+        if (
+            typeof this.systems.lobby.initialize === "function"
+        ) {
+            this.systems.lobby.initialize();
+        }
+    }
+
+    createPlayerSystems() {
+        this.player =
+            characters.player ||
+            characters.playerCharacter ||
+            null;
+
+        if (!this.player) {
+            console.warn(
+                "Player character has not been created yet."
+            );
+            return;
+        }
+
+        this.systems.camera = new ThirdPersonCamera({
+            camera: this.camera,
+            player: this.player,
+            domElement: this.renderer.domElement,
+            collisionTest: (position) =>
+                this.systems.maps.cameraCollisionTest(position)
+        });
+
+        this.systems.playerController = new PlayerController({
+            player: this.player,
+            camera: this.camera,
+            domElement: this.renderer.domElement,
+            characterManager: characters,
+            collisionTest: (position, actor) =>
+                this.systems.maps.collisionTest(position, actor)
+        });
+    }
+
+    createCombatSystems() {
+        this.systems.weapons = new WeaponSystem({
+            player: this.player,
+            camera: this.camera,
+            scene: this.scene,
+
+            onWeaponChanged: (weapon) => {
+                this.systems.hud?.setWeapon?.(weapon);
+            },
+
+            onAmmoChanged: (ammo) => {
+                this.systems.hud?.setAmmo?.(ammo);
+            },
+
+            onShot: (shot) => {
+                this.systems.effects?.createMuzzleFlash?.(shot);
+                this.systems.audio?.play?.("gunshot");
+            },
+
+            onPurchase: () => {
+                this.systems.hud?.showToast?.(
+                    "Weapon purchased!"
+                );
+            }
+        });
+
+        this.systems.bots = new CombatBotAI({
+            scene: this.scene,
+            characters: characters,
+            weaponSystem: this.systems.weapons,
+            mapSystem: this.systems.maps,
+            effects: this.systems.effects,
+            audio: this.systems.audio
+        });
+
+        this.systems.shop = new ShopSystem({
+            weaponSystem: this.systems.weapons,
+            hud: this.systems.hud,
+
+            onPurchase: (weapon) => {
+                this.systems.hud?.showToast?.(
+                    "Purchase successful!"
+                );
+            },
+
+            onEquip: (weapon) => {
+                this.systems.hud?.setWeapon?.(weapon);
+            }
+        });
+
+        this.systems.controls = new ControlsSystem({
+            domElement: this.renderer.domElement,
+
+            onFire: () => {
+                this.systems.weapons?.fire?.();
+            },
+
+            onFireStart: () => {
+                this.systems.weapons?.startFiring?.();
+            },
+
+            onFireStop: () => {
+                this.systems.weapons?.stopFiring?.();
+            },
+
+            onReload: () => {
+                this.systems.weapons?.reload?.();
+            },
+
+            onJump: () => {
+                this.systems.playerController?.jump?.();
+            },
+
+            onAim: (aiming) => {
+                this.systems.camera?.setAiming?.(aiming);
+            },
+
+            onSprint: (sprinting) => {
+                this.systems.playerController?.setSprinting?.(
+                    sprinting
+                );
+            },
+
+            onMove: (movement) => {
+                this.systems.playerController?.setMovement?.(
+                    movement
+                );
+            },
+
+            onLook: (movement) => {
+                this.systems.camera?.look?.(movement);
+            },
+
+            onInteract: () => {
+                this.systems.lobby?.interact?.();
+            }
+        });
+    }
+
+    createGameManager() {
+        this.systems.game = new GameManager({
+            hud: this.systems.hud,
+            world: world,
+            maps: this.systems.maps,
+            characters: characters,
+            weapons: this.systems.weapons,
+            bots: this.systems.bots,
+            shop: this.systems.shop,
+            radar: this.systems.radar,
+            audio: this.systems.audio,
+            effects: this.systems.effects,
+            playerController: this.systems.playerController,
+            cameraController: this.systems.camera
+        });
+
+        if (this.systems.lobby) {
+            this.systems.lobby.gameManager =
+                this.systems.game;
+
+            this.systems.lobby.shop =
+                this.systems.shop;
+        }
+    }
+
+    connectSystems() {
+        if (this.systems.radar) {
+            this.systems.radar.player = this.player;
+            this.systems.radar.bots =
+                this.systems.bots?.combatBots || [];
+        }
+
+        if (this.systems.audio?.loadAllSounds) {
+            this.systems.audio.loadAllSounds().catch(
+                (error) => {
+                    console.warn(
+                        "Some audio files could not be loaded:",
+                        error
+                    );
+                }
+            );
+        }
+    }
+
+    bindEvents() {
+        window.addEventListener(
+            "resize",
+            this.handleResize
+        );
+
+        document.addEventListener(
+            "visibilitychange",
+            this.handleVisibility
+        );
+
+        window.addEventListener("error", (event) => {
+            console.error(
+                "Game runtime error:",
+                event.error || event.message
+            );
+        });
+    }
+
+    handleResize() {
+        if (!this.camera || !this.renderer) return;
+
+        this.camera.aspect =
+            window.innerWidth / window.innerHeight;
+
+        this.camera.updateProjectionMatrix();
+
+        this.renderer.setSize(
+            window.innerWidth,
+            window.innerHeight
+        );
+
+        this.renderer.setPixelRatio(
+            Math.min(window.devicePixelRatio || 1, 2)
+        );
+    }
+
+    handleVisibility() {
+        if (document.hidden) {
+            this.clock.stop();
+        } else if (this.running) {
+            this.clock.start();
+        }
+    }
+
+    update(deltaTime) {
+        if (!this.initialized) return;
+
+        const dt = Math.min(deltaTime, 0.05);
+
+        this.systems.playerController?.update?.(dt);
+        this.systems.camera?.update?.(dt);
+
+        this.systems.weapons?.update?.(dt);
+        this.systems.bots?.update?.(dt);
+
+        this.systems.radar?.update?.(dt);
+        this.systems.effects?.update?.(dt);
+        this.systems.audio?.update?.(dt);
+
+        characters?.update?.(dt);
+        world?.update?.(dt);
+
+        this.systems.game?.update?.(dt);
+    }
+
+    animate() {
+        if (!this.running || this.disposed) return;
+
+        this.animationFrame =
+            requestAnimationFrame(this.animate);
+
+        const deltaTime = this.clock.getDelta();
+
+        this.update(deltaTime);
+
+        if (this.renderer && this.scene && this.camera) {
+            this.renderer.render(
+                this.scene,
+                this.camera
+            );
+        }
+    }
+
+    showLoading(message) {
+        let element = document.getElementById(
+            "gameLoading"
+        );
+
+        if (!element) {
+            element = document.createElement("div");
+            element.id = "gameLoading";
+
+            Object.assign(element.style, {
+                position: "fixed",
+                inset: "0",
+                zIndex: "10000",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexDirection: "column",
+                background: "#080d14",
+                color: "#ffffff",
+                fontFamily: "Arial, sans-serif",
+                fontSize: "20px",
+                textAlign: "center"
+            });
+
+            document.body.appendChild(element);
+        }
+
+        element.textContent = message;
+    }
+
+    hideLoading() {
+        const element = document.getElementById(
+            "gameLoading"
+        );
+
+        if (element) {
+            element.remove();
+        }
+    }
+
+    showError(error) {
+        this.showLoading(
+            "GAME INITIALIZATION FAILED: " +
+            (error?.message || "Unknown error")
+        );
+
+        console.error(error);
+    }
+
+    dispose() {
+        if (this.disposed) return;
+
+        this.disposed = true;
+        this.running = false;
+
+        if (this.animationFrame !== null) {
+            cancelAnimationFrame(this.animationFrame);
+        }
+
+        window.removeEventListener(
+            "resize",
+            this.handleResize
+        );
+
+        document.removeEventListener(
+            "visibilitychange",
+            this.handleVisibility
+        );
+
+        for (const system of Object.values(this.systems)) {
+            try {
+                system?.dispose?.();
+            } catch (error) {
+                console.warn(
+                    "System cleanup warning:",
+                    error
+                );
+            }
+        }
+
+        this.renderer?.dispose();
+        this.renderer?.domElement?.remove();
+
+        this.initialized = false;
+    }
 }
 
 const game = new KRITHIKTPSGame();
 
-window.KRITHIK_TPS_WAR = game;
-
-game.initialize().catch((error) => {
-  console.error("KRITHIK TPS WAR startup error:", error);
+window.addEventListener("DOMContentLoaded", () => {
+    game.initialize();
 });
+
+window.KRITHIK_TPS_WAR = game;
 
 export default game;
