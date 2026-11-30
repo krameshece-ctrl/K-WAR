@@ -6,19 +6,19 @@
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
-    <meta name="theme-color" content="#101820">
-    <meta name="description" content="KRITHIK TPS - Realistic Third Person Tactical Combat Game">
+    <meta name="theme-color" content="#080d14">
+    <meta name="description"
+          content="KRITHIK TPS WAR - Third-person tactical multiplayer-style combat game.">
 
-    <title>KRITHIK TPS | Tactical Arena</title>
+    <title>KRITHIK TPS WAR</title>
 
-    <!-- Main stylesheet -->
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="./styles.css">
 
-    <!-- Three.js import map -->
     <script type="importmap">
     {
         "imports": {
-            "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js"
+            "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
         }
     }
     </script>
@@ -26,199 +26,186 @@
 
 <body>
 
-    <!-- 3D GAME RENDERING -->
-    <div id="game"></div>
+    <!-- Main 3D game canvas -->
+    <main id="game" aria-label="3D game world"></main>
 
-
-    <!-- ================= LOBBY ================= -->
-
+    <!-- Lobby -->
     <section id="lobby" class="screen">
+        <div class="lobby-background"></div>
 
-        <div class="brand">
-            <span>KRITHIK</span> TACTICAL ARENA
-        </div>
+        <header class="brand">
+            <h2>KRITHIK <span>TPS WAR</span></h2>
+            <p>TACTICAL COMBAT EXPERIENCE</p>
+        </header>
 
         <div class="lobby-content">
+            <div class="lobby-heading">
+                <p class="eyebrow">WELCOME SOLDIER</p>
+                <h1>WAR ROOM</h1>
+                <p>Prepare your equipment. Join the battle.</p>
+            </div>
 
-            <h1>OPERATIONS LOUNGE</h1>
+            <div class="lobby-actions">
+                <button id="standBtn" class="primary-button">
+                    STAND UP
+                </button>
 
-            <p class="lobby-subtitle">
-                BLUE SQUAD • READY ROOM
+                <button id="shopBtn" class="secondary-button">
+                    OPEN WEAPON SHOP
+                </button>
+
+                <button id="joinBtn" class="primary-button join-button">
+                    JOIN THE WAR
+                </button>
+            </div>
+
+            <p id="lobbyStatus" class="lobby-status">
+                Waiting for deployment...
             </p>
-
-            <div id="lobbyStatus">
-                39 SQUAD MEMBERS REPORTING FOR DUTY
-            </div>
-
-            <button id="standBtn" class="action secondary">
-                STAND UP
-            </button>
-
-            <button id="joinBtn" class="action primary">
-                JOIN THE WAR
-            </button>
-
         </div>
 
-        <div class="lobby-help">
-            WASD: MOVE |
-            MOUSE: LOOK |
-            SPACE: JUMP |
-            SHIFT: SPRINT |
-            E: INTERACT
-        </div>
-
+        <footer class="lobby-footer">
+            <span>KRITHIK TPS WAR</span>
+            <span>TACTICAL BATTLE SYSTEM</span>
+        </footer>
     </section>
 
-
-    <!-- ================= SHOP PANEL ================= -->
-
-    <section id="shopPanel" class="panel hidden">
-
-        <button id="closeShop" class="close">
-            ×
-        </button>
-
-        <h2 id="shopTitle">
-            ARMORY
-        </h2>
-
-        <p id="shopDescription">
-            Select an item to inspect its specifications.
-        </p>
-
-        <div id="shopStats"></div>
-
-        <button id="buyBtn" class="action primary">
-            BUY / EQUIP
-        </button>
-
-        <div id="shopHint">
-            Explore the shelves to discover more equipment.
-        </div>
-
-    </section>
-
-
-    <!-- ================= WAR HUD ================= -->
-
-    <section id="warHud" class="hidden">
-
-        <div class="hud-top">
-
-            <!-- RADAR -->
-
-            <div class="radar-wrap">
-
-                <canvas id="radar"
-                        width="180"
-                        height="180">
-                </canvas>
-
-                <span>TACTICAL RADAR</span>
-
-            </div>
-
-
-            <!-- FULL MAP -->
-
-            <canvas id="map"
-                    width="180"
-                    height="180">
-            </canvas>
-
-
-            <!-- MATCH INFORMATION -->
-
-            <div class="match-info">
-
-                <b id="timer">
-                    05:00
-                </b>
-
-                <span id="score">
-                    BLUE 0 — 0 RED
-                </span>
-
-            </div>
-
-        </div>
-
-
-        <!-- PLAYER INFORMATION -->
-
-        <div class="hud-bottom">
-
-            <div class="status">
-
-                <b id="hp">
-                    HP 100
-                </b>
-
-                <span id="cash">
-                    $0
-                </span>
-
-                <span id="weaponName">
-                    Starter Rifle
-                </span>
-
-            </div>
-
-            <div id="crosshair">
-                +
-            </div>
-
-
-            <!-- MOBILE CONTROLS -->
-
-            <div class="mobile-controls">
-
-                <div id="stick">
-
-                    <div id="stickKnob"></div>
-
+    <!-- Weapon shop -->
+    <section id="shopPanel" class="overlay hidden">
+        <div class="shop-window">
+            <header class="shop-header">
+                <div>
+                    <p class="eyebrow">ARSENAL</p>
+                    <h2 id="shopTitle">WEAPON SHOP</h2>
+                    <p id="shopDescription">
+                        Select your weapon and prepare for battle.
+                    </p>
                 </div>
 
-                <button id="mobileFire">
-                    FIRE
+                <button id="closeShop" class="close-button"
+                        aria-label="Close weapon shop">
+                    ×
                 </button>
+            </header>
 
-                <button id="mobileJump">
-                    JUMP
+            <div id="shopStats"></div>
+
+            <div id="shopCatalogue"></div>
+
+            <div class="shop-footer">
+                <p id="shopHint">
+                    Choose a weapon to view its statistics.
+                </p>
+
+                <button id="buyBtn" class="primary-button">
+                    BUY / EQUIP
                 </button>
+            </div>
+        </div>
+    </section>
 
+    <!-- Battle HUD -->
+    <section id="warHud" class="hidden">
+
+        <div class="top-left-hud">
+            <div class="radar-container">
+                <p>RADAR</p>
+                <canvas id="radar" width="240" height="240"></canvas>
             </div>
 
+            <div class="map-container">
+                <p>MAP</p>
+                <canvas id="map" width="400" height="400"></canvas>
+            </div>
+        </div>
+
+        <div class="top-center-hud">
+            <div id="score">BLUE 0 - 0 RED</div>
+            <div id="timer">05:00</div>
+        </div>
+
+        <div class="top-right-hud">
+            <div id="cash">$0</div>
+        </div>
+
+        <div class="bottom-left-hud">
+            <div class="health-label">
+                HEALTH <span id="hp">150</span>
+            </div>
+
+            <div class="health-bar">
+                <div id="healthFill"></div>
+            </div>
+        </div>
+
+        <div class="bottom-center-hud">
+            <div id="crosshair">+</div>
+            <div id="hitMarker" class="hidden">×</div>
+        </div>
+
+        <div class="bottom-right-hud">
+            <div id="weaponName">NO WEAPON</div>
+            <div id="ammo">-- / --</div>
+            <div id="reloadStatus"></div>
+        </div>
+
+        <div id="killMessage"></div>
+
+    </section>
+
+    <!-- Mobile controls -->
+    <section id="mobileControls" class="hidden">
+
+        <div id="moveStick" class="joystick">
+            <div id="moveStickKnob" class="joystick-knob"></div>
+        </div>
+
+        <div class="mobile-action-buttons">
+            <button id="aimBtn" class="mobile-button">
+                AIM
+            </button>
+
+            <button id="reloadBtn" class="mobile-button">
+                RELOAD
+            </button>
+
+            <button id="jumpBtn" class="mobile-button">
+                JUMP
+            </button>
+
+            <button id="fireBtn" class="mobile-button fire-button">
+                FIRE
+            </button>
         </div>
 
     </section>
 
+    <!-- Battle result -->
+    <section id="result" class="overlay hidden">
+        <div class="result-window">
+            <p class="eyebrow">BATTLE COMPLETE</p>
 
-    <!-- ================= ROUND RESULTS ================= -->
+            <h1 id="resultTitle">VICTORY</h1>
 
-    <section id="result" class="screen hidden">
+            <p id="resultText">
+                Your team has completed the battle.
+            </p>
 
-        <h1 id="resultTitle">
-            ROUND COMPLETE
-        </h1>
-
-        <p id="resultText"></p>
-
-        <button id="returnLobby" class="action primary">
-            RETURN TO LOBBY
-        </button>
-
+            <button id="returnLobby" class="primary-button">
+                RETURN TO LOBBY
+            </button>
+        </div>
     </section>
 
+    <!-- Toast notifications -->
+    <div id="toast" role="status" aria-live="polite"></div>
 
-    <!-- ================= NOTIFICATIONS ================= -->
+    <!-- Loading indicator -->
+    <div id="gameLoading">
+        LOADING KRITHIK TPS WAR...
+    </div>
 
-    <div id="toast"></div>
-
-
-    <!-- ================= GAME ENGINE ================= -->
-
+    <!-- Game entry point -->
     <script type="module" src="./src/main.js"></script>
 
 </body>
